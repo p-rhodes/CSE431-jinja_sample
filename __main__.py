@@ -3,22 +3,9 @@ import json
 from datetime import datetime, date, timedelta
 from collections import defaultdict
 from flask import Flask, render_template
-from src.weather_predict import WeatherPredictor
-
-#Construct a WeatherPredictor object (defined in weather_predict.py)
-#and train it using the provided csv file
-#which was downloaded from the NOAA website
-wp=WeatherPredictor('data/2025_weather_data.csv')
-wp.clean_data()
-wp.train()
-print('Model training complete! Starting Application...')
 
 #set app to use the current file name
 app = Flask(__name__)
-
-#Lat and Lon will be used as the location for the weather queries
-#I have hardcoded them to the location of Clark College
-LAT, LON = 45.63, -122.65
 
 #NOAA API requires a token which is free to request, but has limited access that
 #exceeds the requirements of this application, so we should not run into any problems
@@ -28,47 +15,6 @@ LAT, LON = 45.63, -122.65
 #for today's temperatures
 end_date=date.today()
 start_date=end_date-timedelta(days=9)
-
-NOAA_HEADER = {"token": "mVpLMAcjttMghaYaCpbJYkOjXEeXucPc"}
-NOAA_URL = 'https://www.ncei.noaa.gov/cdo-web/api/v2/data'
-NOAA_PARAMS = {
-    "datasetid": "GHCND",
-    "stationid": "GHCND:USW00094298",
-    "startdate": start_date.isoformat(),
-    "enddate": end_date.isoformat(),
-    "datatypeid": ["TMAX", "TMIN"],
-    "units": "standard",
-    "limit": 1000,
-}
-
-#query the NOAA api to get the last 10 days of forecast data
-#which is unavailable through the NWS api
-old_weather=requests.get(
-    NOAA_URL, params=NOAA_PARAMS, headers=NOAA_HEADER, timeout=10
-)
-old_weather.raise_for_status()
-#filter out everything but the data we want to parse
-old_weather=old_weather.json().get("results", [])
-
-#parse the returned forecast data from NOAA and convert it into 
-#a list of JSON objects each containing fields defined below,
-#under old_weather
-by_day=defaultdict(dict)
-for record in old_weather:
-    day=record["date"][:10]
-    by_day[day][record["datatype"]]=record["value"]
-
-old_weather=[
-    {
-        "date": day,
-        "high": str(values["TMAX"]) if "TMAX" in values else None,
-        "low": str(values["TMIN"]) if "TMIN" in values else None,
-        "conditions": None,
-        "precip": None,
-        "wind": None,
-    }
-    for day, values in sorted(by_day.items())
-]
 
 #NWS requires a header to be sent that signifies the request in some way
 HEADERS = {"User-Agent": "CSE431-Weather-App-Clark-College (p.rhodes@students.clark.edu)"}
