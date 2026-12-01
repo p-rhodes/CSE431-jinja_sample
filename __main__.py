@@ -4,6 +4,9 @@ from datetime import datetime, date, timedelta
 from collections import defaultdict
 from flask import Flask, render_template
 
+LAT=45.64
+LON=-122.65
+
 #set app to use the current file name
 app = Flask(__name__)
 
@@ -35,6 +38,8 @@ forecast=requests.get(
 )
 forecast.raise_for_status()
 forecast=forecast.json()
+
+print(f'FORECAST: {forecast}')
 
 #application home page logic
 @app.route("/")

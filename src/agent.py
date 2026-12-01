@@ -1,7 +1,54 @@
 import ollama
+import requests
+from geopy.geocoders import Nominatim
+from datetime import datetime, date
 
 def get_weather(city: str) -> str:
-    return f'Weather in {city}: -1C'
+    USER_AGENT="CSE431-Weather-App-Clark-College (p.rhodes@students.clark.edu"
+    HEADERS = {"User-Agent": USER_AGENT}
+
+    today=date.today()
+
+    geolocator=Nominatim(user_agent=USER_AGENT)
+    city_gps=geolocator.geocode(f"{city}, USA")
+
+    if city_gps:
+        point=requests.get(
+            f"https://api.weather.gov/points/{city_gps.latitude},{city_gps.longitude}",
+            headers=HEADERS, 
+            timeout=10 
+        )
+
+        point.raise_for_status()
+        point=point.json()
+        
+        forecast=requests.get(
+            point["properties"]["forecast"],
+            headers=HEADERS,
+            timeout=10
+        )
+
+        forecast.raise_for_status()
+        forecast=forecast.json()
+
+        periods=forecast["properties"]["periods"]
+        matching_period=next(
+            (
+                period for period in periods
+                if period["startTime"][:10] == today.isoformat()
+                    and period["isDaytime"] is False
+            ),
+            None,
+        )
+
+        if matching_period:
+            temperature=int(matching_period["temperature"])
+            return f'Current weather in {city} is {temperature}F'
+        else:
+            return f'ERROR: Could not determine the current weather in {city}'
+    else:
+        return f'ERROR: Could not determine the current weather in {city}'
+    
 
 def cel_to_fahr(temp: int) -> int:
     return temp * 1.8 + 32
@@ -13,7 +60,7 @@ TOOLS=[
     "type": "function",
     "function": {
         "name": "get_weather",
-        "description": "Get the current weather for a city",
+        "description": "Get the current weather for a city, or an error message if no weather is returned",
         "parameters": {
             "type": "object",
             "properties": {"city": {"type": "string"}},
@@ -35,13 +82,13 @@ TOOLS=[
     }
 }]
 
-prompt='What is the weather in Seattle, in fahrenheit?'
+user_city=input('ask me a city name in the usa!')
 
 response=ollama.chat(
     model=MODEL,
     messages=[
-        {"role": "system", "content": "Explain the weather in pirate speech. Use the get_weather function to get the temperature in a city and the cel_to_fahr function to convert it to fahrenheit, since get_weather returns celsius."},
-        {"role": "user", "content": prompt}
+        {"role": "system", "content": "Provide a description for the weather"},
+        {"role": "user", "content": user_city}
     ],
     tools=TOOLS
 )
@@ -58,7 +105,7 @@ if response.message.tool_calls:
         model=MODEL,
         messages=[
             *response.message.content,
-            {"role": "system", "content": "Explain the weather in pirate speech. Use the get_weather function to get the temperature in a city and the cel_to_fahr function to convert it to fahrenheit, since get_weather returns celsius."},
+            {"role": "system", "content": "Provide a description for the weather"},
             {"role": "tool", "tool_name": call.function.name, "content": result}
         ]
     )
