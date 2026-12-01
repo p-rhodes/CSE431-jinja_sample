@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# Variables passed in by Flask (all optional):
+       query     the string the user typed, shown back in the box and as the heading
+       forecast  the NWS forecast JSON as a dict (the one with properties.periods).
+                 When it is missing, the page shows an empty placeholder instead.
+       error     an error message to show, if your agent failed #}
+  <title>Weather Chat</title>
+  <style>
+    :root {
+      --bg: #eef6fc;
+      --card: #ffffff;
+      --text: #12324f;
+      --muted: #5a7891;
+      --accent: #1f6fd6;
+      --green: #2a9d5c;
+      --border: #cfe3f2;
+      --error-bg: #fdecea;
+      --error-text: #a12622;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0a1b2c;
+        --card: #11293f;
+        --text: #ffffff;
+        --muted: #9dbbd1;
+        --accent: #5aa9ff;
+        --green: #4fd18b;
+        --border: #1f4160;
+        --error-bg: #3a1c1b;
+        --error-text: #ffb4ae;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+    }
+    main { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.4rem; margin: 0 0 4px; color: var(--accent); }
+    h2 { font-size: 1.05rem; margin: 28px 0 12px; color: var(--green); }
+    h2.loc-title { font-size: 1.4rem; margin: 28px 0 4px; color: var(--accent); }
+    .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    /* Search form */
+    .search { display: flex; flex-wrap: wrap; gap: 10px; }
+    .search input[type="text"] {
+      flex: 1 1 240px; min-width: 0;
+      padding: 12px 14px; font: inherit; color: var(--text);
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    }
+    .search input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .search button {
+      padding: 12px 22px; font: inherit; font-weight: 600;
+      color: var(--card); background: var(--accent);
+      border: 0; border-radius: 10px; cursor: pointer;
+    }
+    .search button:hover { filter: brightness(1.08); }
+
+    /* Forecast cards (same look as index.html) */
+    .periods { display: grid; gap: 12px; }
+    .day-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+      gap: 8px 16px; padding-bottom: 12px; margin-bottom: 12px;
+      border-bottom: 2px solid var(--green);
+    }
+    .day .name { font-weight: 600; font-size: 1.1rem; color: var(--green); }
+    .range { display: flex; gap: 20px; font-size: 1.5rem; font-weight: 600; line-height: 1.1; }
+    .range small {
+      display: block; font-size: 0.7rem; font-weight: 500;
+      text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+    }
+    .range .hi { color: var(--accent); }
+    .range .lo { color: var(--green); }
+    .halves { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .half-label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .half .short { font-weight: 500; }
+    .half .detail { color: var(--muted); font-size: 0.9rem; }
+    .half .meta { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+    .notice { color: var(--muted); font-size: 0.9rem; }
+    .empty { margin-top: 28px; text-align: center; padding: 36px 20px; border-style: dashed; }
+    .error { background: var(--error-bg); color: var(--error-text); border-radius: 12px; padding: 16px 20px; margin-top: 16px; }
+    footer { margin-top: 32px; text-align: center; color: var(--muted); font-size: 0.8rem; }
+    footer a { color: var(--accent); }
+    @media (max-width: 480px) {
+      .range { gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Weather Chat</h1>
+  <p class="sub">Ask about a city in the United States.</p>
+
+  {# The form sends the text back to Flask as a normal POST. `name="query"` is the key
+     that Python reads with request.form.get("query"). #}
+  <form class="card" method="post" action="/">
+    <div class="search">
+      <input type="text" name="query" value="{{ query or '' }}" maxlength="100"
+             placeholder="e.g. Portland, OR" aria-label="City" required>
+      <button type="submit">Get forecast</button>
+    </div>
+  </form>
+
+  {% if error %}
+    <div class="error"><strong>Something went wrong.</strong><br>{{ error }}</div>
+  {% endif %}
+
+  {% if forecast and forecast.properties and forecast.properties.periods %}
+
+    {% macro half(label, p) %}
+      <div class="half">
+        <div class="half-label">{{ label }}</div>
+        <div class="short">{{ p.shortForecast }}</div>
+        <div class="detail">{{ p.detailedForecast }}</div>
+        <div class="meta">
+          Wind {{ p.windSpeed }} {{ p.windDirection }}
+          {% if p.probabilityOfPrecipitation and p.probabilityOfPrecipitation.value is not none %}
+            · {{ p.probabilityOfPrecipitation.value }}% chance of precipitation
+          {% endif %}
+        </div>
+      </div>
+    {% endmacro %}
+
+    {# Merge the alternating day/night periods into one entry per day.
+       A leading night period ("Tonight") or a trailing day period with no
+       night after it simply gets a card with only a low or only a high. #}
+    {% set days = [] %}
+    {% for p in forecast.properties.periods %}
+      {% if p.isDaytime %}
+        {% set _ = days.append({'name': p.name, 'high': p, 'low': none}) %}
+      {% elif days and days[-1].low is none %}
+        {% set _ = days[-1].update({'low': p}) %}
+      {% else %}
+        {% set _ = days.append({'name': p.name, 'high': none, 'low': p}) %}
+      {% endif %}
+    {% endfor %}
+
+    {% if query %}<h2 class="loc-title">{{ query }}</h2>{% endif %}
+
+    <h2>Daily Low / High</h2>
+    <div class="periods">
+      {% for d in days %}
+        <div class="card day">
+          <div class="day-head">
+            <div class="name">{{ d.name }}</div>
+            <div class="range">
+              {% if d.high %}
+                <span class="hi"><small>High</small>{{ d.high.temperature }}°{{ d.high.temperatureUnit }}</span>
+              {% endif %}
+              {% if d.low %}
+                <span class="lo"><small>Low</small>{{ d.low.temperature }}°{{ d.low.temperatureUnit }}</span>
+              {% endif %}
+            </div>
+          </div>
+          <div class="halves">
+            {% if d.high %}{{ half('Day', d.high) }}{% endif %}
+            {% if d.low %}{{ half('Night', d.low) }}{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {% if forecast.properties.updateTime %}
+      <p class="sub" style="margin-top:12px">Updated {{ forecast.properties.updateTime }}</p>
+    {% endif %}
+
+  {% else %}
+    {# Empty template: shown whenever no forecast was passed in. #}
+    <div class="card notice empty">
+      {% if query %}
+        No forecast data yet for “{{ query }}”.
+      {% else %}
+        Enter a US city above and its forecast will appear here.
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <footer>
+    Data from the <a href="https://www.weather.gov" target="_blank" rel="noopener">National Weather Service</a>
+  </footer>
+</main>
+</body>
+</html>

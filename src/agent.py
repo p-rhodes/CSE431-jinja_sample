@@ -4,7 +4,7 @@ from geopy.geocoders import Nominatim
 from datetime import datetime, date
 
 def get_weather(city: str) -> str:
-    USER_AGENT="CSE431-Weather-App-Clark-College (p.rhodes@students.clark.edu"
+    USER_AGENT="CSE431-Weather-App-Clark-College (p.rhodes@students.clark.edu)"
     HEADERS = {"User-Agent": USER_AGENT}
 
     today=date.today()
@@ -36,7 +36,7 @@ def get_weather(city: str) -> str:
             (
                 period for period in periods
                 if period["startTime"][:10] == today.isoformat()
-                    and period["isDaytime"] is False
+                    and period["isDaytime"] is True
             ),
             None,
         )
@@ -82,12 +82,14 @@ TOOLS=[
     }
 }]
 
-user_city=input('ask me a city name in the usa!')
+SYSTEM_PROMPT=''
+
+user_city=input('Ask me for the weather in a city: ')
 
 response=ollama.chat(
     model=MODEL,
     messages=[
-        {"role": "system", "content": "Provide a description for the weather"},
+        {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": user_city}
     ],
     tools=TOOLS
@@ -105,7 +107,7 @@ if response.message.tool_calls:
         model=MODEL,
         messages=[
             *response.message.content,
-            {"role": "system", "content": "Provide a description for the weather"},
+            {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "tool", "tool_name": call.function.name, "content": result}
         ]
     )

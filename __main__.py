@@ -1,108 +1,38 @@
+#Made by Parker Rhodes
+
 import requests
 import json
 from datetime import datetime, date, timedelta
 from collections import defaultdict
-from flask import Flask, render_template
-
-LAT=45.64
-LON=-122.65
+from flask import Flask, render_template, request
 
 #set app to use the current file name
-app = Flask(__name__)
-
-#NOAA API requires a token which is free to request, but has limited access that
-#exceeds the requirements of this application, so we should not run into any problems
-#The request form is on their website, that is how I retrieved my token
+app=Flask(__name__)
 
 #these will be used to query only the last ten days from NOAA, as well as parse the NWS forecast JSON
 #for today's temperatures
-end_date=date.today()
-start_date=end_date-timedelta(days=9)
+today=date.today()
 
-#NWS requires a header to be sent that signifies the request in some way
-HEADERS = {"User-Agent": "CSE431-Weather-App-Clark-College (p.rhodes@students.clark.edu)"}
-
-#NWS uses a two request system, where the first request returns metadata for a given coordinate
-point=requests.get(
-    f"https://api.weather.gov/points/{LAT},{LON}",
-    headers=HEADERS, timeout=10,
-)
-point.raise_for_status()
-point=point.json()
-
-#Inside the returned point response, there is a url
-#for weather data on that coordinate
-#which we use for the second request that returns the actual data we need
-forecast=requests.get(
-    point["properties"]["forecast"], headers=HEADERS, timeout=10
-)
-forecast.raise_for_status()
-forecast=forecast.json()
-
-print(f'FORECAST: {forecast}')
+#store everything the user input into the text box
+queries=[]
 
 #application home page logic
-@app.route("/")
+@app.route("/", methods=["GET", "POST"])
 def home():
-    #use the data returned from NWS api to render a basic weather data home page
-    try:
-        return render_template("index.html", point=point, forecast=forecast)
+    #user input string
+    query=''
+    #optional forecast object from the nws api
+    forecast=None 
 
-    #display error info to user if error
-    except (requests.RequestException, KeyError, ValueError) as e:
-        return render_template("index.html", error=str(e))
+    if request.method == "POST":
+        query=request.form.get("query", "").strip()
+        if query:
+            queries.append(query)
 
-#application 'weather predictor' page logic
-@app.route("/predict")
-def predict():
-    #extract today's low temperature from the forecast json
-    periods=forecast["properties"]["periods"]
-    matching_period=next(
-        (
-            period for period in periods
-            if period["startTime"][:10] == end_date.isoformat()
-                and period["isDaytime"] is False
-        ),
-        None,
-    )
-    #if we found today's date inside the NWS forecast json (should always be the case)
-    if matching_period:
-        temperature=int(matching_period["temperature"])
-    #On error, alert the user
-    else:
-        return render_template("predictor.html", error='Error extracting min temp for model prediction!')
+            #use that query and the set the forecast object here
+            print(queries)
 
-    #convert end_date (today's date) into a number representing the day of the year 1-365
-    date_int=datetime.strptime(end_date.isoformat(), "%Y-%m-%d").timetuple().tm_yday
-
-    #increment date_int by one to have it represent tomorrow
-    #should ideally test for last day of the year edge cases for leap and non leap year here
-    #ex. if incrementing date_int goes to 366 we would need to check if leap year or not before deciding whether to
-    #reset back to 1
-    date_int+=1
-
-    #have our WeatherPredictor predict tomorrow's high temp based on today's low and tomorrow's date_int
-    prediction=wp.predict(date_int, temperature)
-    my_forecast={ 
-        "title": "Linear Regression Model -- 2025 data Pearson Airport",
-        "high": round(prediction[0], 1), #round the prediction to one decimal place
-        "unit": "F",
-        "notes": "This result was generated based on today's low temp, as well as tomorrow's date"
-    }
-
-    #render the weather prediction page with all of the 
-    #corresponding data
-    try:
-        return render_template(
-            "predictor.html", 
-            history=old_weather, 
-            forecast=forecast,
-            my_forecast=my_forecast)
-    #display the home screen with an error if something failed
-    except:
-        return render_template(
-            "index.html", 
-            error=str(e))
+    return render_template("weather_chat.html", query=query, forecast=forecast)
 
 if __name__ == "__main__":
     app.run()
