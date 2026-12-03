@@ -49,10 +49,6 @@ def get_weather(city: str) -> str:
     else:
         return f'ERROR: Could not determine the current weather in {city}'
     
-
-def cel_to_fahr(temp: int) -> int:
-    return temp * 1.8 + 32
-
 MODEL="llama3.2:3b"
 
 TOOLS=[

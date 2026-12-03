@@ -6,6 +6,28 @@ from datetime import datetime, date, timedelta
 from collections import defaultdict
 from flask import Flask, render_template, request
 
+#select which model for ollama to use (will break if not running on contacted server)
+MODEL='llama3.2:3b'
+
+#tools for the llm to use
+TOOLS=[
+{
+    "type": "function",
+    "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a provided city",
+        "parameters": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"]
+        }
+    }
+},
+]
+
+#provided to the llm in each call
+SYSTEM_PROMPT=''
+
 #set app to use the current file name
 app=Flask(__name__)
 
@@ -30,7 +52,7 @@ def home():
             queries.append(query)
 
             #use that query and the set the forecast object here
-            print(queries)
+            response=
 
     return render_template("weather_chat.html", query=query, forecast=forecast)
 
