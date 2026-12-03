@@ -7,6 +7,10 @@
        query     the string the user typed, shown back in the box and as the heading
        forecast  the NWS forecast JSON as a dict (the one with properties.periods).
                  When it is missing, the page shows an empty placeholder instead.
+       description  text from the LLM about the weather: either one string or a list of
+                 strings (one paragraph each). Plain text only: HTML is escaped and
+                 Markdown is not rendered. Line breaks inside a string are kept.
+                 When it is missing, the card shows a placeholder.
        error     an error message to show, if your agent failed #}
   <title>Weather Chat</title>
   <style>
@@ -90,6 +94,12 @@
     .half .short { font-weight: 500; }
     .half .detail { color: var(--muted); font-size: 0.9rem; }
     .half .meta { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+    /* LLM description card */
+    .llm { margin-top: 20px; border-left: 4px solid var(--green); }
+    .llm-label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+    .llm-text p { margin: 0 0 10px; white-space: pre-line; overflow-wrap: anywhere; }
+    .llm-text p:last-child { margin-bottom: 0; }
+    .llm-empty { margin-top: 20px; padding: 16px 20px; text-align: center; border-style: dashed; }
     .notice { color: var(--muted); font-size: 0.9rem; }
     .empty { margin-top: 28px; text-align: center; padding: 36px 20px; border-style: dashed; }
     .error { background: var(--error-bg); color: var(--error-text); border-radius: 12px; padding: 16px 20px; margin-top: 16px; }
@@ -109,14 +119,36 @@
      that Python reads with request.form.get("query"). #}
   <form class="card" method="post" action="/">
     <div class="search">
-      <input type="text" name="query" value="{{ query or '' }}" maxlength="100"
-             placeholder="e.g. Portland, OR" aria-label="City" required>
+      <input type="text" name="query" value="{{ '' }}" maxlength="100"
+             placeholder="e.g. 'Tell me about Portland'" aria-label="City" required>
       <button type="submit">Get forecast</button>
     </div>
   </form>
 
   {% if error %}
     <div class="error"><strong>Something went wrong.</strong><br>{{ error }}</div>
+  {% endif %}
+
+  {# LLM description container. Accepts a string or a list of strings. #}
+  {% if description is string %}
+    {% set paras = [description] %}
+  {% elif description %}
+    {% set paras = description %}
+  {% else %}
+    {% set paras = [] %}
+  {% endif %}
+
+  {% if paras | select | list %}
+    <section class="card llm" id="llm-description">
+      <div class="llm-label">Assistant</div>
+      <div class="llm-text">
+        {% for text in paras if text %}<p>{{ text }}</p>{% endfor %}
+      </div>
+    </section>
+  {% else %}
+    <div class="card notice llm-empty" id="llm-description">
+      The assistant's description of the weather will appear here.
+    </div>
   {% endif %}
 
   {% if forecast and forecast.properties and forecast.properties.periods %}
