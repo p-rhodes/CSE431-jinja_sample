@@ -1,8 +1,10 @@
 #Made by Parker Rhodes
 #CSE431 Fundamentals of AI
 #Final Project -> Weather Assistant AI Agent
+#This version is intended to run on My macbook and connect to my home tower
+#running the model by using tailscale
 
-import ollama
+from ollama import Client
 import requests
 import json
 from datetime import datetime, date, timedelta
@@ -41,6 +43,10 @@ app=Flask(__name__)
 #store everything the user input into the text box
 queries=[]
 
+#establish a connection to the server running the llm at home
+#fedora is an hostname provided by tailscale 
+ollama_client=Client(host="http://100.117.163.7:11434")
+
 #application home page logic
 @app.route("/", methods=["GET", "POST"])
 def home():
@@ -68,7 +74,7 @@ def home():
 
             #give the user input to the llm to determine if it contains a city
             #and a tool needs to be called
-            llm_response=ollama.chat(
+            llm_response=ollama_client.chat(
                 model=MODEL,
                 messages=[
                     {"role": "system", "content": SYSTEM_PROMPT},
@@ -99,7 +105,7 @@ def home():
 
                 #use the provided forecast information as additional information,
                 #and have the llm provide a description for the city the user provided
-                description=ollama.chat(
+                description=ollama_client.chat(
                     model=MODEL,
                     messages=[
                         *llm_response.message.content,

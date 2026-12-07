@@ -3,12 +3,21 @@
 #This is the version of get_weather that gets utilized as a tool for the agent
 
 import requests
+import ssl
+import certifi
+import geopy.geocoders
 from geopy.geocoders import Nominatim
 from datetime import datetime, date
 
 def get_weather(city: str) -> str:
     #take in a city name as a string, and return a string containing the NWS JSON data
     #for the provided city
+
+    #create a custom ssl context which allows the mac to be able to query
+    #geopy -- it broke on mac otherwise
+    geopy.geocoders.options.default_ssl_context=ssl.create_default_context(
+        cafile=certifi.where()
+    )
 
     #provide necessary information to both the NWS api and the Geopy api
     USER_AGENT="CSE431-Weather-App-Clark-College (p.rhodes@students.clark.edu)"
