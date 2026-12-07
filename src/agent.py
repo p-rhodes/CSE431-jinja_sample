@@ -1,3 +1,7 @@
+#THIS IS A ROUGH DRAFT SCRIPT I MADE WHILE TESTING IDEAS
+#I LEFT IT HERE TO SHOW SOME OF THE ITERATIONS
+#THE PROJECT WENT THROUGH -- Parker
+
 import ollama
 import requests
 from geopy.geocoders import Nominatim

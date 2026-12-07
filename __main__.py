@@ -1,4 +1,6 @@
 #Made by Parker Rhodes
+#CSE431 Fundamentals of AI
+#Final Project -> Weather Assistant AI Agent
 
 import ollama
 import requests
@@ -36,27 +38,36 @@ Do not prompt the user with additional questions.
 #set app to use the current file name
 app=Flask(__name__)
 
-#currently unused -> useful for parsing the nws forecast object
-#to get info for today
-today=date.today()
-
 #store everything the user input into the text box
 queries=[]
 
 #application home page logic
 @app.route("/", methods=["GET", "POST"])
 def home():
+
     #user input string
     query=''
+
     #optional forecast object from the nws api
     forecast=None 
 
+    #if a post request, it means the user has clicked the 
+    #'get forecast' button
     if request.method == "POST":
+
+        #get the data from the page's textfield and clean white space
         query=request.form.get("query", "").strip()
+
+        #If the textfield actually contained data
         if query:
+
+            #store the contents of the text field (the user prompt)
+            #not really necessary now, but it helped to get me started
+            #by just storing user inputs
             queries.append(query)
 
-            #use that query and the set the forecast object here
+            #give the user input to the llm to determine if it contains a city
+            #and a tool needs to be called
             llm_response=ollama.chat(
                 model=MODEL,
                 messages=[
@@ -68,16 +79,26 @@ def home():
 
             #if the llm attempted to call a tool
             if llm_response.message.tool_calls:
+
+                #call is the tool that needs to be called, should be something '<get_weather>'
                 call=llm_response.message.tool_calls[0]
+
+                #args is an object that contains the city the user provided in their prompt
                 args=call.function.arguments
+
+                #city captures that into a local string, ex. city='Portland'
                 city=args.get("city")
 
+                #error response if the user did not provide a city
                 if not city:
                     #change this eventually to an error response from the llm
                     raise ValueError(f'ERROR: llm missing city name for tool call')
 
+                #forecast will be a json object containing the NWS data for the provided city
                 forecast=get_weather(city)
 
+                #use the provided forecast information as additional information,
+                #and have the llm provide a description for the city the user provided
                 description=ollama.chat(
                     model=MODEL,
                     messages=[
@@ -88,6 +109,7 @@ def home():
                     ],
                 ).message.content
 
+                #render the home page with the llm description and nws data populated
                 return render_template(
                     "weather_chat.html", 
                     query=f'Forecast for {city}',
@@ -95,9 +117,11 @@ def home():
                     description=description
                 )
 
+    #else, it's a get request so just display the page without populating any data
     return render_template(
         "weather_chat.html", 
     )
 
+#run the application!
 if __name__ == "__main__":
     app.run(debug=True)
