@@ -27,6 +27,13 @@ has access to, which will first convert the city name into gps coordinates and t
 The llm will also generate a one paragraph description of the city the user asked about. Once this is all complete, both the current forecast information as well
 as the llm's city description will be displayed to the user.
 
+### Remaining Limitations:
+The biggest limitation now is just usability and error correction. Right now the application is very finnicky and requires everything to be configured properly
+ahead of time. Ideally, I would automate many of the setup processes involved with running the application. For example, have a script that checks if the ollama
+service is even running and trigger it if needed. Currently the app will crash if the service is not running on the contacted server.
+
+The app also is only available via localhost, but with the ollama python library it is very simple to configure the script to connect to some url other than localhost
+
 ### AI Use:
 Anthropic Claude AI assistance was used to generate the HTML files within the **templates** directory. Minimal queries to **duck.ai**, often using GPT Luna, were also
 occasionally used with syntax questions regarding Jinja or on the specifics of using either the NWS or NOAA APIs. All Python implementations were written by me.
